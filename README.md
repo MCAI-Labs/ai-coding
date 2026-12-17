@@ -1,6 +1,6 @@
 # 🤖 AI 编程 · 沐宸AI
 
-[沐宸AI 技术网站](https://mcai-labs.github.io/) · [AI 编程实战专栏](https://mcai-labs.github.io/ai-coding/) · [在线阅读 AI-001](https://mcai-labs.github.io/ai-coding/ai-001/)
+[沐宸AI 技术网站](https://www.mcai-labs.com/) · [AI 编程实战专栏](https://www.mcai-labs.com/ai-coding/) · [在线阅读 AI-001](https://www.mcai-labs.com/ai-coding/ai-001/)
 
 一个需求交给 AI 之前，先说清楚它能改哪里、结果怎么验。这里用公开仓库练习写项目说明、拆任务和审代码。
 
