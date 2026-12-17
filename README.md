@@ -4,7 +4,7 @@
 
 **第一课 · [AI-001　我的 AGENTS.md 里，哪些话值得留下？](03-context-engineering/ai-001-agents-md/)**
 
-把“先看项目再改代码”改成可检查的任务说明。
+用 MoteMQ 的主题名校验练习写 AGENTS.md，再用 Rust 测试核对 AI 的回答。
 
 ## 章节与练习
 
@@ -24,7 +24,7 @@
 
 ## 配套资料
 
-[任务模板](templates/task.md) · [只读审查提示词](prompts/review.md) · [对照实验记录](resources/comparison.md)
+[课程模板](https://github.com/MCAI-Labs/roadmap/blob/main/templates/lesson.md) · [任务模板](templates/task.md) · [只读审查提示词](prompts/review.md) · [对照实验记录](resources/comparison.md)
 
 [学习路线](https://github.com/MCAI-Labs/roadmap/blob/main/learning-paths/ai-coding.md) · [全部课程](https://github.com/MCAI-Labs/roadmap) · [参与贡献](CONTRIBUTING.md) · [许可](LICENSE) · [MCAI Labs](https://github.com/MCAI-Labs)
 
