@@ -1,0 +1,30 @@
+name: 沐宸AI 公众号 Skill
+
+on:
+  push:
+    paths:
+      - '05-skills/mcai-wechat/**'
+      - '.github/workflows/mcai-wechat-skill.yml'
+  pull_request:
+    paths:
+      - '05-skills/mcai-wechat/**'
+      - '.github/workflows/mcai-wechat-skill.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.9', '3.12']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run offline WeChat draft tests
+        run: python -B 05-skills/mcai-wechat/scripts/test_workflow.py -v
