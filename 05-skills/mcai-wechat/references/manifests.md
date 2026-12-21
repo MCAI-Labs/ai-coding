@@ -45,6 +45,8 @@
 
 ## 运行
 
+需要预约发表时，按 [微信原生排期流程](scheduling.md) 确认北京时间和群发通知。
+
 ```sh
 python3 scripts/mcai_wechat.py preview /path/to/article.json --out /path/to/new-preview.html
 python3 scripts/mcai_wechat.py verify /path/to/article.json --state /path/to/private-receipts

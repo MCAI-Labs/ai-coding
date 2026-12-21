@@ -2,6 +2,8 @@
 from collections import Counter
 import base64
 from copy import deepcopy
+from datetime import datetime, timedelta
+from io import StringIO
 import json
 from pathlib import Path
 import tempfile
@@ -9,7 +11,9 @@ import unittest
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlsplit
 
+from mcai_wechat import main
 from paper import Plan
+from schedule import BEIJING, make_plan, record_review, review
 from wechat import WeChat, WeChatError, save, verify, verify_existing
 
 
@@ -136,6 +140,52 @@ class Cases(unittest.TestCase):
         self.assertEqual(verify(self.api, plan, self.state)['status'], 'verified')
         self.assertEqual(self.api.calls['add'], 1)
 
+    def test_schedule_cli_uses_mock_drafts_and_local_review_only(self):
+        future = (datetime.now(BEIJING) + timedelta(days=1)).strftime('%Y-%m-%d %H:%M')
+
+        def cli(*args):
+            with patch('sys.argv', ['mcai_wechat.py', *map(str, args)]), patch('sys.stdout', new_callable=StringIO) as out:
+                main()
+                return json.loads(out.getvalue())
+
+        for kind, notify in [('news', 'off'), ('newspic', 'on')]:
+            with self.subTest(kind=kind), patch('mcai_wechat.WeChat', return_value=self.api) as account:
+                draft = self.plan(kind)
+                manifest = self.root / f'{kind}.json'
+                pending = self.root / f'{kind}-draft-only.json'
+                plan = cli('schedule-plan', '--title', draft.title, '--kind', kind,
+                           '--notify', notify, '--out', pending)
+                self.assertEqual(plan['status'], 'draft_only')
+                self.assertIn('beijing_time', plan['missing'])
+                account.assert_not_called()
+
+                saved = cli('save', manifest, '--state', self.state, '--confirmed-title', draft.title)
+                self.assertEqual(saved['status'], 'saved')
+                account.assert_called_once_with('mcai')
+                calls_after_save = self.api.calls.copy()
+
+                schedule_path = self.root / f'{kind}-confirmed.json'
+                plan = cli('schedule-plan', '--title', draft.title, '--kind', kind, '--notify', notify,
+                           '--beijing-time', future, '--confirmed', '--out', schedule_path)
+                self.assertEqual(plan['timezone'], 'Asia/Shanghai')
+                self.assertEqual(plan['beijing_time'], future)
+                self.assertIs(plan['notify_followers'], notify == 'on')
+
+                observed = {key: plan[key] for key in
+                            ('account', 'title', 'kind', 'mode', 'timezone', 'beijing_time', 'notify_followers')}
+                schedule_state = self.root / kind
+                for phase, expected_status in [('dialog', 'dialog_verified'), ('queued', 'queued_verified')]:
+                    path = self.root / f'{kind}-{phase}.json'
+                    path.write_text(json.dumps(dict(observed, phase=phase, already_queued=False,
+                                                    wechat_status='待发表')), encoding='utf-8')
+                    result = cli('schedule-review', '--plan', schedule_path, '--observed', path,
+                                 '--phase', phase, '--state', schedule_state)
+                    self.assertEqual(result['status'], expected_status)
+                self.assertEqual(self.api.calls, calls_after_save)
+                self.assertTrue((schedule_state / '待发表回执.json').is_file())
+        self.assertEqual(self.api.calls['add'], 2)
+        self.assertEqual({row['article_type'] for row in self.api.rows.values()}, {'news', 'newspic'})
+
     def test_verify_existing_checks_article_layout_without_writes(self):
         plan = self.plan('news')
         baseline = plan.payload(['cover', 'https://mmbiz.qpic.cn/sandbox/avatar/0', 'https://mmbiz.qpic.cn/sandbox/chart/0'])
@@ -202,6 +252,68 @@ class Cases(unittest.TestCase):
         self.assertIn(b'name="media"', requests[2][2])
         self.assertEqual(parse_qs(urlsplit(requests[2][1]).query)['type'], ['image'])
         self.assertEqual(json.loads(requests[3][2])['articles'][0]['article_type'], 'newspic')
+
+
+class Scheduling(unittest.TestCase):
+    now = datetime(2030, 6, 8, 10, 0, tzinfo=BEIJING)
+    date = '2030-06-10 20:00'
+
+    def plan(self, kind='news', time=date, notify=False, confirmed=True):
+        return make_plan('示例稿件', kind, time, notify, confirmed, self.now)
+
+    def observed(self, plan, phase='dialog'):
+        keys = ('account', 'title', 'kind', 'mode', 'timezone', 'beijing_time', 'notify_followers')
+        return {**{k: plan[k] for k in keys}, 'phase': phase,
+                'already_queued': False, 'wechat_status': '待发表'}
+
+    def test_unconfirmed_settings_stay_draft_only(self):
+        incomplete = [
+            self.plan(time=None),
+            self.plan(notify=None),
+            self.plan(confirmed=False),
+        ]
+        for plan in incomplete:
+            self.assertEqual(plan['status'], 'draft_only')
+            with self.assertRaisesRegex(ValueError, '排期未确认'):
+                review(plan, self.observed(plan), 'dialog', self.now)
+
+    def test_invalid_or_expired_beijing_time_is_rejected(self):
+        for invalid in ('2030-6-10 20:00', '2030-06-08 10:00', '2030-02-30 20:00',
+                        '2030-06-10T20:00+08:00', '2030-06-10 20:00:00'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.plan(time=invalid)
+        future = self.plan()
+        with self.assertRaisesRegex(ValueError, '确认时间已经过去'):
+            review(future, self.observed(future), 'dialog', datetime(2030, 6, 11, tzinfo=BEIJING))
+
+    def test_wechat_dialog_must_match_and_disallow_duplicates(self):
+        for kind, notify in [('news', False), ('newspic', True), ('news', True), ('newspic', False)]:
+            plan = self.plan(kind=kind, notify=notify)
+            data = self.observed(plan)
+            self.assertIs(review(plan, data, 'dialog', self.now)['notify_followers'], notify)
+            for key, unexpected in [('account', '另一个账号'), ('title', '另一个稿件'),
+                                    ('kind', 'newspic' if kind == 'news' else 'news'),
+                                    ('mode', 'immediate'), ('timezone', 'UTC'),
+                                    ('beijing_time', '2030-06-10 20:05'),
+                                    ('notify_followers', not notify), ('notify_followers', None),
+                                    ('already_queued', True)]:
+                with self.subTest(kind=kind, key=key), self.assertRaises(ValueError):
+                    review(plan, dict(data, **{key: unexpected}), 'dialog', self.now)
+
+    def test_requires_native_pending_record_to_report_success(self):
+        plan = self.plan(kind='newspic')
+        with tempfile.TemporaryDirectory() as root:
+            directory = Path(root)
+            queued = self.observed(plan, 'queued')
+            with self.assertRaisesRegex(ValueError, '缺少提交前'):
+                record_review(plan, queued, 'queued', directory, self.now)
+            self.assertEqual(record_review(plan, self.observed(plan), 'dialog', directory, self.now)['status'], 'dialog_verified')
+            with self.assertRaisesRegex(ValueError, '避免重复提交'):
+                record_review(plan, self.observed(plan), 'dialog', directory, self.now)
+            with self.assertRaisesRegex(ValueError, '尚未显示待发表'):
+                record_review(plan, dict(queued, wechat_status='草稿'), 'queued', directory, self.now)
+            self.assertEqual(record_review(plan, queued, 'queued', directory, self.now)['status'], 'queued_verified')
+            self.assertTrue((directory / '待发表回执.json').is_file())
 
 
 if __name__ == '__main__':
