@@ -2,9 +2,19 @@
 
 皮哥 · 沐宸AI · AI 编程实战 / 上下文工程
 
-**摘要**　换个任务仍然能帮你做决定的规则，写进 `AGENTS.md`。今天查哪个函数，留在任务单里。能用输入和输出判对错的边界，写成测试。这一课拿 MoteMQ 做练习，看看为什么 172 个字符能通过校验，171 个反而失败。
+**摘要**　AGENTS.md 写什么？留下 AI 编程助手反复需要的仓库入口、项目约定和验证要求。一次性需求放任务单，能判断对错的边界写进测试。本文用 MoteMQ 的 512 字节校验演示三者如何分工。
 
 **English summary**　Keep reusable project rules in `AGENTS.md`, put one-off instructions in the task, and turn boundary cases into tests. Compare two prompts on the same Rust function. In this MoteMQ revision, the function counts UTF-8 bytes, so a 172-character name can pass while a 171-character name fails.
+
+## AGENTS.md 怎么写？先从三条约定开始
+
+以 MoteMQ 为例，可以从以下内容写起，并按自己的仓库替换路径和验证步骤。
+
+- **改哪里。** 控制台需求从 `apps/web` 找正式实现。
+- **保留哪些行为。** 主题名和订阅过滤器各用自己的校验规则。控制台要按真实回执展示状态。
+- **怎么验收。** 修改主题校验时，跑英文和中文的边界用例，记录实际验证了哪一层。
+
+任务单可以只写「这次检查主题名长度」。`512 字节通过、513 字节拒绝` 则放进可执行的回归断言。下面用一个中英文混合输入，把约定、任务和断言连起来。
 
 ![皮哥手拿打勾的纸条，思考哪些约定值得留下](images/0.jpg)
 
