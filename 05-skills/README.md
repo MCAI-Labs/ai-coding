@@ -7,3 +7,7 @@
 [沐宸AI 公众号 Skill](mcai-wechat/SKILL.md) 提供文章排版、三图贴图和微信草稿回读的独立工作流。
 
 [返回AI 编程目录](../README.md)
+
+## 已上线课时
+
+- [AI-008 · 哪种重复工作值得做成一个 Skill？](ai-008-repeatable-skill/)
