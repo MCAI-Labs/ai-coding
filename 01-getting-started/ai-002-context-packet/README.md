@@ -4,7 +4,7 @@
 
 **摘要**　先给目标、根 README 和一个最接近行为的测试。检查 MoteFrame 的两份上下文，根 README 覆盖 1/4 个证据点，补充 crate 说明和数据流测试后覆盖 4/4，随后精确回归测试通过。
 
-**English summary**　For one MoteFrame task, a root-README packet exposes one of four evidence markers. Adding the display crate README and stream test exposes all four, and the exact test passes. This measures visible evidence, not model accuracy.
+**English summary**　For one MoteFrame task, a root-README packet exposes one of four evidence markers. Adding the display crate README and stream test exposes all four, and the exact test passes. Two separate Codex sessions using excerpts confirm the qualitative difference. This is a single controlled example, not a general accuracy estimate.
 
 **发布日期**　2026-12-22
 
@@ -37,6 +37,11 @@ python3 01-getting-started/ai-002-context-packet/packet.py "$scratch/moteframe"
 
 给模型对照时，开两个独立会话，使用同一版本和这句任务：「只依据附件回答：同窗口重写时，哪个 crate 和测试能验证 RAMWR？列文件、断言和命令，缺证据写未知。」第一份只给根 README，第二份再给驱动 README 和测试。关掉额外文件检索并记录实际可见输入。
 
+这次另开了两个隔离的 Codex 会话，沿用同一会话配置，只提供公开源码摘录并要求不要检索其他文件。问题相同：连续写同一窗口时，哪个 crate、Rust 颜色类型、测试路径与测试名、模拟字段能验证第二次仍发 RAMWR？若证据足够，给出精确运行命令。
+
+- 第一组只给根 README 的显示驱动目录条目和依赖图。回答定位到 `moteframe-display`，知道像素格式是 RGB565，明确把具体 Rust 类型、测试、字段和命令标成未知。
+- 第二组另给驱动说明中的 `DcsDisplay::Color` 段落，以及 `stream.rs` 173～217 行中测试签名、两次相同窗口和最后两条 `(0x2c, vec![])` 的摘录。回答指出 `Rgb565`、`stream.rs`、精确测试名和 `b.commands`，并给出可运行命令。
+
 ## 04 · 怎么验证结果
 
 | 输入或操作 | 预期 | 本次观察 | 依据 |
@@ -45,7 +50,7 @@ python3 01-getting-started/ai-002-context-packet/packet.py "$scratch/moteframe"
 | 扩充上下文 | 信息可定位 | `[1, 1, 1, 1]` | 同一规则 |
 | 按找到的测试名精确运行 | 1 项执行 | 1 通过，12 过滤 | Cargo 输出 |
 
-本次验证的是上下文覆盖与源码测试，模型对照留给读者执行。用自己的模型复跑时，另外核对输出是否正确区分 0x2A/0x2B 缓存和 0x2C。
+固定标记与会话回答分别评分：前者检查文件里有无四处精确标记，后者检查依据是否充分。两轮只说明本题这组摘录能补足证据。用自己的模型复跑时，另外核对输出是否正确区分 0x2A/0x2B 缓存和 0x2C。
 
 ## FAQ · 常见问题
 
